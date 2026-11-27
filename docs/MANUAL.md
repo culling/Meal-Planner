@@ -282,7 +282,7 @@ Make-ahead food goes on the shopping list but isn't counted in that day's calori
 
 ![Shopping list](screenshots/desktop-shopping.png)
 
-- The list covers 7 days, like the plan. **Shop** opens the list you're working through (one built in the last few days that still covers today), otherwise today's 7 days; the arrows move 7 days at a time.
+- The list covers 7 days, like the plan. **Shop** opens the list for the 7 days starting today; the arrows move back and forth 7 days at a time.
 - **Update from the plan** builds the list from every meal you'll **cook** on those days, scaled to the people eating. Leftover meals don't add anything, because that food is already cooked.
 - The same ingredient from different recipes is **combined** (garlic cloves from two recipes become one line), and compatible units are merged (tbsp + ml, g + kg).
 - Under each item you can see which recipes need it.

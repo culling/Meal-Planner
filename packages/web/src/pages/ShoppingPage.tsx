@@ -1,5 +1,5 @@
-import { addDays, dateRangeLabel, dayLabel, isValidYmd, isoWeekOf, shiftWeek, todayYmd, type ShoppingItem } from "@mp/core/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { addDays, dateRangeLabel, dayLabel, isValidYmd, shiftWeek, todayYmd, type ShoppingItem } from "@mp/core/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, useShopping } from "../api";
@@ -8,13 +8,9 @@ import { CheckBox, Empty, ErrorBox, Loading, Modal, errMsg, useToast } from "../
 
 export function ShoppingPage() {
   const { week: param } = useParams();
-  const today = todayYmd();
-  // with no date in the address, carry on with the latest list that covers today (built a few days ago), else start today
-  const { data: saved } = useQuery({ queryKey: ["shopping", "lists"], queryFn: () => api.get<{ lists: string[] }>("/api/shopping-lists"), enabled: !param });
-  if (!param && !saved) return <Loading />;
-  // (a list made per week before the plan went to rolling days is still used until that week is over)
-  const current = saved?.lists.filter((id) => isValidYmd(id) && id <= today && today <= addDays(id, 6)).at(-1) ?? saved?.lists.find((id) => id === isoWeekOf(today));
-  return <ShoppingList key={param ?? current ?? today} week={param ?? current ?? today} />;
+  // with no date in the address, the list is for the 7 days starting today; the arrows move back and forth from there
+  const week = param ?? todayYmd();
+  return <ShoppingList key={week} week={week} />;
 }
 
 /** A list is for the 7 days from a date, or (made before the plan went to rolling days) a week id such as 2026-W42. */
