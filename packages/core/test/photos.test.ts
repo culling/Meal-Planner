@@ -107,4 +107,32 @@ describe("saved photos", () => {
     expect(recipe.meta.images.gallery).toHaveLength(1);
     expect((await ctx.store.photos.require("grandmas-cake")).recipe).toBe(recipe.slug);
   });
+
+  it("reads several photos from one book one after another, and one failing doesn't stop the rest", async () => {
+    const seen: number[] = [];
+    let n = 0;
+    const ollama = {
+      chatJson: async (o: { images?: string[] }) => {
+        seen.push(o.images?.length ?? 0);
+        if (++n === 2) throw new Error("model fell over");
+        return { title: `Recipe ${n}`, servings: 2, ingredientGroups: [{ group: null, items: ["1 egg"] }], methodSteps: ["Cook."], tags: [], confidence: {} };
+      },
+    } as any;
+    const jobs = new JobManager();
+    const importer = new Importer(ctx.store, ollama, {} as any, jobs);
+    const book = { title: "Veggie", author: "Someone", page: null };
+    const a = await ctx.store.photos.create({ name: "Veggie p. 10", files: [{ data: jpg, name: "a.jpg" }, { data: jpg, name: "b.jpg" }], book: { ...book, page: "10" } });
+    const b = await ctx.store.photos.create({ name: "Veggie p. 14", files: [{ data: jpg, name: "c.jpg" }], book: { ...book, page: "14" } });
+    const c = await ctx.store.photos.create({ name: "Veggie p. 20", files: [{ data: jpg, name: "d.jpg" }], book: { ...book, page: "20" } });
+
+    const job = importer.startPhotoReadMany([a.id, b.id, c.id, a.id]);
+    for (let i = 0; i < 200 && jobs.get(job.id)!.status === "running"; i++) await new Promise((r) => setTimeout(r, 30));
+    const info = jobs.get(job.id)!;
+    expect(info.status).toBe("done");
+    expect((info.result as any).results.map((r: any) => r.status)).toEqual(["read", "failed", "read"]); // each photo once, in order
+    expect(seen.slice(0, 1)).toEqual([2]); // a two-page recipe is read as one
+    expect((await importer.getPhotoDraft(a.id))?.draft.source.book).toMatchObject({ title: "Veggie", page: "10" });
+    expect(await importer.getPhotoDraft(b.id)).toBeNull();
+    expect((await importer.getPhotoDraft(c.id))?.draft.title).toBe("Recipe 3");
+  });
 });

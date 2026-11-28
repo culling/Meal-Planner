@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { NUTRIENT_KEYS } from "@mp/core/shared";
-import { api, usePhoto, useStatus } from "../api";
+import { NUTRIENT_KEYS, type RecipeDraft } from "@mp/core/shared";
+import { api, usePhoto, useStatus, type PhotoInfo } from "../api";
 import { RecipeForm, SaveBar, WarningList, formFromDraft, formToDraft, type FormState } from "../components/RecipeForm";
 import { ChevL } from "../icons";
 import { Empty, errMsg, getReviewDraft, setReviewDraft, useToast, useTrackJob } from "../ui";
@@ -48,8 +48,26 @@ export function ReviewPage() {
       setReviewDraft(null);
       await qc.invalidateQueries();
       if (res.jobId) track(res.jobId, { label: "Working out nutrition" });
-      toast("Recipe saved");
       nav(`/recipes/${res.slug}`, { replace: true });
+      // part of a batch read from one book: offer the next photo that has been read and is waiting to be checked
+      const next = draft.photoId
+        ? (await api.get<{ photos: PhotoInfo[] }>("/api/photos").catch(() => ({ photos: [] as PhotoInfo[] }))).photos.find((p) => p.status === "waiting" && p.hasDraft && p.id !== draft.photoId)
+        : undefined;
+      if (!next) return toast("Recipe saved");
+      toast(`Recipe saved. “${next.name}” has been read too.`, "ok", {
+        ms: 12_000,
+        actions: [
+          {
+            label: "Check it",
+            onClick: async () => {
+              const r = await api.get<{ draft: RecipeDraft | null }>(`/api/photos/${next.id}/draft`).catch(() => ({ draft: null }));
+              if (!r.draft) return nav(`/photos/${next.id}`);
+              setReviewDraft(r.draft);
+              nav("/import/review");
+            },
+          },
+        ],
+      });
     } catch (e) {
       toast(errMsg(e), "bad");
       setBusy(false);

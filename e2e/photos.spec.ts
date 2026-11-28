@@ -126,8 +126,7 @@ test("read later with a model you pick; the result is checked, saved, and the ph
   await expect(h1(page, "Daal Curry")).toBeVisible();
   const models = page.getByLabel("Read it with");
   await expect(models.locator("option").first()).toContainText("My setting");
-  const options = await models.locator("option").allTextContents();
-  expect(options.length).toBeGreaterThan(1); // the models installed in Ollama are offered
+  await expect.poll(() => models.locator("option").count()).toBeGreaterThan(1); // the models installed in Ollama are offered (once the status has loaded)
   await models.selectOption({ index: 1 });
   await page.getByRole("button", { name: "Read it now" }).click();
 

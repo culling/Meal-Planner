@@ -50,5 +50,8 @@ export default defineConfig({
     // last: it changes the week start (and puts it back) and checks the plan layout
     { name: "weeks-desktop", testMatch: "weekstart.spec.ts", use: desktop, dependencies: ["groups-phone"] },
     { name: "weeks-phone", testMatch: "weekstart.spec.ts", use: phone, dependencies: ["weeks-desktop"] },
+    // batch photo import from one book, and adding the basic sides (both clean up after themselves)
+    { name: "batch-desktop", testMatch: "batch-and-sides.spec.ts", use: desktop, dependencies: ["weeks-phone"] },
+    { name: "batch-phone", testMatch: "batch-and-sides.spec.ts", use: phone, dependencies: ["batch-desktop"] },
   ],
 });

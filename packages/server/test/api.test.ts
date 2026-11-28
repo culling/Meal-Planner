@@ -83,9 +83,23 @@ describe("recipes API", () => {
 
     const n = await j("POST", "/api/recipes/butter-chicken/notes", { text: "Used less chilli", date: "2026-10-09" });
     expect(n.body.notes[0]).toEqual({ date: "2026-10-09", text: "Used less chilli" });
-    const c = await j("POST", "/api/recipes/butter-chicken/cooked", { date: "2026-10-09", people: 4, rating: 4 });
+    // cooked a few days ago, so it always counts as "cooked in the last 30 days" whatever day the tests run
+    const recent = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString("en-CA");
+    const c = await j("POST", "/api/recipes/butter-chicken/cooked", { date: recent, people: 4, rating: 4 });
     expect(c.body.cookLog[0]).toMatchObject({ people: 4, rating: 4 });
     expect((await j("GET", "/api/recipes?notCookedInDays=30")).body.recipes.map((r: any) => r.slug)).not.toContain("butter-chicken");
+  });
+
+  it("adds the basic sides once, and refuses to batch-read photos that don't exist", async () => {
+    const before = (await j("GET", "/api/starter-sides")).body;
+    expect(before.missing).toEqual(before.all);
+    const added = (await j("POST", "/api/starter-sides", { titles: ["Steamed Broccoli"] })).body;
+    expect(added.added).toEqual([{ slug: "steamed-broccoli", title: "Steamed Broccoli" }]);
+    expect((await j("GET", "/api/starter-sides")).body.missing).not.toContain("Steamed Broccoli");
+    expect((await j("POST", "/api/starter-sides", { titles: ["Steamed Broccoli"] })).body.added).toEqual([]);
+    expect((await j("GET", "/api/recipes?role=side")).body.recipes.map((r: any) => r.slug)).toContain("steamed-broccoli");
+    expect((await j("POST", "/api/photos/read-many", { ids: ["no-such-photo"] })).status).toBe(404);
+    await j("DELETE", "/api/recipes/steamed-broccoli");
   });
 
   it("returns 409 when the file changed since it was loaded, 400 for bad input", async () => {

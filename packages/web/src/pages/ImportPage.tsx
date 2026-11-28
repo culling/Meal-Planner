@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, usePhotos } from "../api";
 import { Camera, Link as LinkIcon } from "../icons";
 import { Progress, useJobProgress } from "../components/jobs";
-import { PhotoIntake } from "../components/PhotoIntake";
+import { BookBatchIntake, PhotoIntake } from "../components/PhotoIntake";
 import { Seg, Spinner, errMsg, setReviewDraft, useToast } from "../ui";
 
 type Tab = "link" | "links" | "photo";
@@ -36,7 +36,7 @@ export function ImportPage() {
       />
       {tab === "link" && <FromLink />}
       {tab === "links" && <FromLinks />}
-      {tab === "photo" && <PhotoIntake />}
+      {tab === "photo" && <FromPhotos many={params.get("many") === "1"} setMany={(m) => setParams(m ? { tab: "photo", many: "1" } : { tab: "photo" }, { replace: true })} />}
       {waiting > 0 && (
         <Link to="/photos" className="card flat row" style={{ color: "inherit", textDecoration: "none" }}>
           <Camera style={{ width: 22, height: 22, color: "var(--primary)" }} />
@@ -52,6 +52,23 @@ export function ImportPage() {
       <p className="small muted center">
         Recipes are for your own private use. The original source is saved with each one. Only the links you paste are fetched, politely (one request every couple of seconds), and sites that ask not to be fetched are skipped.
       </p>
+    </>
+  );
+}
+
+/** One recipe (possibly over several pages), or a batch of recipes from the same book. */
+function FromPhotos({ many, setMany }: { many: boolean; setMany: (m: boolean) => void }) {
+  return (
+    <>
+      <Seg
+        value={many ? "many" : "one"}
+        options={[
+          { value: "one", label: "One recipe" },
+          { value: "many", label: "Several from one book" },
+        ]}
+        onChange={(v) => setMany(v === "many")}
+      />
+      {many ? <BookBatchIntake /> : <PhotoIntake />}
     </>
   );
 }

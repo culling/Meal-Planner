@@ -8,7 +8,10 @@ import {
   NotFoundError,
   ValidationError,
   applyBreakdown,
+  STARTER_SIDES,
+  addStarterSides,
   filtersFromQuery,
+  missingStarterSides,
   nowIso,
   type App,
 } from "@mp/core";
@@ -46,6 +49,14 @@ export function registerRecipeRoutes(server: FastifyInstance, app: App) {
       courses: count(all.map((r) => r.meta.course)),
       diets: count(all.map((r) => r.meta.diet)),
     };
+  });
+
+  /** Plain everyday sides (mash, rice, steamed greens…) that can be added with one tap. */
+  server.get("/api/starter-sides", async () => ({ all: STARTER_SIDES.map((s) => s.title), missing: missingStarterSides(store) }));
+
+  server.post("/api/starter-sides", async (req) => {
+    const { titles } = z.object({ titles: z.array(z.string()).optional() }).parse(req.body ?? {});
+    return addStarterSides(store, titles);
   });
 
   server.get<{ Params: { slug: string } }>("/api/recipes/:slug", async (req) => load(req.params.slug));

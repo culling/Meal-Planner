@@ -367,13 +367,16 @@ export interface ShoppingLine {
   from: Set<string>;
 }
 
+/** plain water comes from the tap: it never goes on the shopping list (coconut water, tonic water etc. still do) */
+const TAP_WATER = /^(?:(?:cold|hot|warm|boiling|lukewarm|tap|filtered)\s+)?water$/i;
+
 export function aggregateShopping(
   meals: { recipe: Pick<Recipe, "meta" | "ingredients">; title: string; scale: number }[],
 ): ShoppingItem[] {
   const lines = new Map<string, ShoppingLine>();
   for (const { recipe, title, scale } of meals) {
     for (const ing of recipe.ingredients) {
-      if (ing.optional) continue;
+      if (ing.optional || TAP_WATER.test(ing.name.trim())) continue;
       const key = normaliseIngredientName(ing.name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (!key) continue;
       // one line per key: names that differ only in punctuation must not become two items with the same key

@@ -19,10 +19,58 @@ function StatusChip({ p }: { p: PhotoInfo }) {
 /** Everything saved from a photo that hasn't become a recipe yet, and what has. */
 export function PhotosPage() {
   const { data, error, isLoading, refetch } = usePhotos();
+  const { data: status } = useStatus();
+  const [params, setParams] = useSearchParams();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { job, watch, reset } = useJobProgress();
+  const [reading, setReading] = useState(false);
+  const watching = useRef<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const photos = data?.photos ?? [];
   const waiting = photos.filter((p) => p.status === "waiting");
+  const unread = waiting.filter((p) => !p.hasDraft);
   const done = photos.filter((p) => p.status === "done");
+
+  /** Follow a job reading several photos; the list refreshes as each one is read. */
+  const follow = async (jobId: string) => {
+    if (watching.current === jobId) return;
+    watching.current = jobId;
+    setReading(true);
+    reset();
+    const tick = setInterval(() => void qc.invalidateQueries({ queryKey: ["photos"] }), 10_000);
+    try {
+      const r = await watch(jobId);
+      const results = (r.result as { results: { status: string }[] }).results;
+      const failed = results.filter((x) => x.status === "failed").length;
+      toast(`Read ${results.length - failed} photo${results.length - failed === 1 ? "" : "s"}${failed ? `, ${failed} failed` : ""} — check each one below`, failed ? "bad" : undefined);
+    } catch (e) {
+      toast(`Reading didn't work: ${errMsg(e)}`, "bad");
+    } finally {
+      clearInterval(tick);
+      setReading(false);
+      void qc.invalidateQueries({ queryKey: ["photos"] });
+    }
+  };
+
+  // arriving from "Save and read them all" with ?job=…
+  useEffect(() => {
+    const j = params.get("job");
+    if (j) {
+      setParams({}, { replace: true });
+      void follow(j);
+    }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const readAll = async () => {
+    try {
+      const { jobId } = await api.post<{ jobId: string }>("/api/photos/read-many", { ids: unread.map((p) => p.id) });
+      void follow(jobId);
+    } catch (e) {
+      toast(errMsg(e), "bad");
+    }
+  };
+
   return (
     <>
       <div className="page-head">
@@ -34,6 +82,15 @@ export function PhotosPage() {
       <p className="muted" style={{ margin: 0 }}>
         Pictures of recipes waiting to be read — by the AI now or later, or typed in by you with the photo beside you.
       </p>
+      {reading && <Progress job={job} hint="You can leave this page: the reading carries on, and each photo shows “Read — check it” when it's done." />}
+      {!reading && unread.length > 1 && (
+        <div className="row wrap">
+          <button className="btn" disabled={status?.ollama.ok === false} onClick={readAll}>
+            <Sparkle /> Read all {unread.length} unread photos
+          </button>
+          <span className="small muted">One after another, with your saved model.</span>
+        </div>
+      )}
       {isLoading && <Loading />}
       {error && <ErrorBox error={error} retry={() => refetch()} />}
       {data && photos.length === 0 && (

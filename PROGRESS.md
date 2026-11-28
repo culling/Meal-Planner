@@ -1,6 +1,6 @@
 # Progress
 
-_Latest:_ recipes can suggest the recipes that go with them ("Goes with" on the recipe page), and the plan treats dishes served together as one meal: drop a meal onto another to join them, and people, portions, leftovers, copying and moving apply to every dish. See DECISIONS.md.
+_Latest:_ several recipes can be photographed from one book in one go (the book is typed once, each is read in turn), and **More → Basic sides** adds seven everyday sides (mash, roast potatoes, white/brown rice, green beans, broccoli, side salad). Before that: recipes can suggest the recipes that go with them ("Goes with" on the recipe page), and the plan treats dishes served together as one meal: drop a meal onto another to join them, and people, portions, leftovers, copying and moving apply to every dish. See DECISIONS.md.
 
 Status of the milestones in `recipe-planner-spec.md` §14. All automated tests pass (`npm run test:all`: 153 core, 13 server/API, 3 MCP, and 92 end-to-end browser tests) and `pnpm typecheck` is clean.
 

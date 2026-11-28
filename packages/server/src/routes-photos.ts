@@ -78,6 +78,15 @@ export function registerPhotoRoutes(server: FastifyInstance, app: App) {
     return { jobId: importer.startPhotoRead(req.params.id, { provider, model }).id };
   });
 
+  /** Read several saved photos one after another (a batch photographed from one book); each draft waits on its photo. */
+  server.post("/api/photos/read-many", async (req) => {
+    const { ids, provider, model } = z
+      .object({ ids: z.array(z.string().min(1)).min(1).max(60), provider: z.enum(["ollama", "lightonocr"]).optional(), model: z.string().min(1).optional() })
+      .parse(req.body);
+    for (const id of ids) await photos.require(id);
+    return { jobId: importer.startPhotoReadMany(ids, { provider, model }).id };
+  });
+
   server.get<{ Params: { id: string } }>("/api/photos/:id/draft", async (req) => {
     await photos.require(req.params.id);
     return (await importer.getPhotoDraft(req.params.id)) ?? { draft: null };

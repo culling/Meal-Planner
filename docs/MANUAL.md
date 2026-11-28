@@ -77,11 +77,19 @@ The app only fetches links you paste. It checks each site's robots.txt and makes
 
 ![Import from photos](screenshots/desktop-import-photos.png)
 
+**Several recipes from one book.** Choose **Several from one book** under Photos, type the book title and author once, then add all the pictures. Each picture becomes its own recipe. If a recipe runs over two pages, press **Join to recipe N** on the second picture (and **Separate recipe** undoes it). Give each one a name and page number if you like; a recipe with no name is saved as "Book p. 42". **Save and read all** saves them all and reads them one after another in the background; **Save N for later** just saves them. Each one then waits under Saved photos, marked "Read — check it". When you save one, the app offers to open the next one that's been read.
+
+![Several recipes from one book](screenshots/phone-import-book-batch.png)
+
 ### Writing one yourself
 
 **Write a recipe** opens an empty form: title, servings, times, ingredients (one per line, such as `600 g chicken thighs`), method, tags, and whether it's a **main**, a **side** or both.
 
 ![New recipe form](screenshots/desktop-recipe-new.png)
+
+### Basic sides
+
+**More → Basic sides** adds plain everyday sides in one go: mashed potatoes, roast potatoes, cooked white rice, cooked brown rice, steamed green beans, steamed broccoli, and a side salad with dressing. Untick any you don't want. They become ordinary side recipes that you can edit or delete, with estimated nutrition and fridge/freezer times. A side you delete is offered again.
 
 ## 4. Saved photos
 
@@ -94,6 +102,8 @@ For each saved photo you can:
 - **Read it with the AI.** You can pick a different model just for this reading, without changing Settings.
 - **Type it in yourself**, with the photo shown next to the form.
 - **Rename** or **delete** it.
+
+When two or more saved photos haven't been read yet, **Read all N unread photos** reads them one after another.
 
 When a photo becomes a recipe, its pages are kept with the recipe as source pages, so you can always look back at the original.
 

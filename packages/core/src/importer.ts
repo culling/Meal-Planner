@@ -239,20 +239,48 @@ export class Importer {
 
   /** Read a saved photo (now or whenever you like), with the configured model or one you choose. The draft is remembered. */
   startPhotoRead(photoId: string, opts: ReadOptions = {}) {
-    return this.jobs.start(`Reading “${photoId}”`, async ({ progress }) => {
-      const photo = await this.store.photos.require(photoId);
-      const settings = this.store.getSettings();
-      const buffers = await Promise.all(photo.images.map((f) => fs.readFile(this.store.photos.imagePath(photoId, f))));
-      const ai = await this.extract(buffers, progress, opts, `photo-${photoId}`);
-      progress("Building the draft…");
-      const draft = draftFromAi(ai, { source: this.bookSource(photo), uploadId: null, uploadedImages: [] }, settings, "ocr");
-      draft.photoId = photoId;
-      if (photo.notes.trim()) draft.sourceNotes = [draft.sourceNotes, photo.notes.trim()].filter(Boolean).join("\n\n");
-      if (!draft.source.book) draft.warnings.push("Add the book title and page so you can find the original later.");
-      await fs.mkdir(path.dirname(this.store.photos.draftFile(photoId)), { recursive: true });
-      await fs.writeFile(this.store.photos.draftFile(photoId), JSON.stringify({ draft, readAt: nowIso(), model: opts.model ?? null, provider: opts.provider ?? settings.extraction.provider }));
-      return { draft };
+    return this.jobs.start(`Reading “${photoId}”`, async ({ progress }) => ({ draft: await this.readPhoto(photoId, opts, progress) }));
+  }
+
+  /**
+   * Read several saved photos one after another (e.g. a batch of recipes photographed from one book). Each draft is
+   * remembered on its photo, to be checked from Saved photos; one that fails doesn't stop the rest.
+   */
+  startPhotoReadMany(photoIds: string[], opts: ReadOptions = {}) {
+    const ids = [...new Set(photoIds)];
+    if (!ids.length) throw new ValidationError("Choose at least one photo to read");
+    return this.jobs.start(`Reading ${ids.length} photo${ids.length === 1 ? "" : "s"}`, async ({ progress }) => {
+      const results: { photoId: string; status: "read" | "failed"; title?: string; message?: string }[] = [];
+      for (const [i, id] of ids.entries()) {
+        const name = (await this.store.photos.get(id))?.name ?? id;
+        progress(`(${i + 1}/${ids.length}) ${name}`);
+        try {
+          const draft = await this.readPhoto(id, opts, progress);
+          results.push({ photoId: id, status: "read", title: draft.title });
+        } catch (e) {
+          progress(`Couldn't read “${name}”: ${(e as Error).message}`);
+          results.push({ photoId: id, status: "failed", message: (e as Error).message });
+        }
+      }
+      const failed = results.filter((r) => r.status === "failed").length;
+      progress(`Done: ${results.length - failed} read${failed ? `, ${failed} failed` : ""}. Check each one from Saved photos.`);
+      return { results };
     });
+  }
+
+  private async readPhoto(photoId: string, opts: ReadOptions, progress: (m: string) => void): Promise<RecipeDraft> {
+    const photo = await this.store.photos.require(photoId);
+    const settings = this.store.getSettings();
+    const buffers = await Promise.all(photo.images.map((f) => fs.readFile(this.store.photos.imagePath(photoId, f))));
+    const ai = await this.extract(buffers, progress, opts, `photo-${photoId}`);
+    progress("Building the draft…");
+    const draft = draftFromAi(ai, { source: this.bookSource(photo), uploadId: null, uploadedImages: [] }, settings, "ocr");
+    draft.photoId = photoId;
+    if (photo.notes.trim()) draft.sourceNotes = [draft.sourceNotes, photo.notes.trim()].filter(Boolean).join("\n\n");
+    if (!draft.source.book) draft.warnings.push("Add the book title and page so you can find the original later.");
+    await fs.mkdir(path.dirname(this.store.photos.draftFile(photoId)), { recursive: true });
+    await fs.writeFile(this.store.photos.draftFile(photoId), JSON.stringify({ draft, readAt: nowIso(), model: opts.model ?? null, provider: opts.provider ?? settings.extraction.provider }));
+    return draft;
   }
 
   /** The draft from the last time this photo was read, if there is one. */
