@@ -207,6 +207,11 @@ function RecipeView({ r, initialServings }: { r: RecipeFull; initialServings?: n
             </span>
             <Stepper value={servings} onChange={setServings} min={1} max={60} small />
           </div>
+          {m.servingDescription && (
+            <div className="small muted" style={{ marginBottom: 6 }} data-testid="serving-size">
+              A serving is {m.servingDescription}.
+            </div>
+          )}
           {servings !== baseServings && (
             <div className="small muted" style={{ marginBottom: 6 }}>
               Scaled from {baseServings}.{" "}

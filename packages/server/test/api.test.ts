@@ -93,7 +93,10 @@ describe("recipes API", () => {
   it("adds the basic sides once, and refuses to batch-read photos that don't exist", async () => {
     const before = (await j("GET", "/api/starter-sides")).body;
     expect(before.missing).toEqual(before.all);
-    const added = (await j("POST", "/api/starter-sides", { titles: ["Steamed Broccoli"] })).body;
+    const preview = (await j("GET", "/api/starter-sides?maxCalories=150")).body.sides.find((x: any) => x.title === "Roast Potatoes");
+    expect(preview).toMatchObject({ servings: 8, calories: 145, shrunk: true, missing: true });
+    expect((await j("GET", "/api/starter-sides?maxCalories=5")).status).toBe(400);
+    const added = (await j("POST", "/api/starter-sides", { titles: ["Steamed Broccoli"], maxCalories: null })).body;
     expect(added.added).toEqual([{ slug: "steamed-broccoli", title: "Steamed Broccoli" }]);
     expect((await j("GET", "/api/starter-sides")).body.missing).not.toContain("Steamed Broccoli");
     expect((await j("POST", "/api/starter-sides", { titles: ["Steamed Broccoli"] })).body.added).toEqual([]);

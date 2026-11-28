@@ -12,6 +12,7 @@ import {
   addStarterSides,
   filtersFromQuery,
   missingStarterSides,
+  sizeSide,
   nowIso,
   type App,
 } from "@mp/core";
@@ -51,12 +52,21 @@ export function registerRecipeRoutes(server: FastifyInstance, app: App) {
     };
   });
 
-  /** Plain everyday sides (mash, rice, steamed greens…) that can be added with one tap. */
-  server.get("/api/starter-sides", async () => ({ all: STARTER_SIDES.map((s) => s.title), missing: missingStarterSides(store) }));
+  /** Plain everyday sides (mash, rice, steamed greens…) that can be added with one tap; `?maxCalories=` previews their sizes. */
+  const MaxCalories = z.coerce.number().int().min(20).max(3000).nullable().optional();
+  server.get("/api/starter-sides", async (req) => {
+    const { maxCalories } = z.object({ maxCalories: z.union([z.literal("").transform(() => null), MaxCalories]) }).parse(req.query);
+    const missing = new Set(missingStarterSides(store));
+    return {
+      all: STARTER_SIDES.map((s) => s.title),
+      missing: [...missing],
+      sides: STARTER_SIDES.map((s) => ({ ...sizeSide(s, maxCalories), factor: undefined, missing: missing.has(s.title) })),
+    };
+  });
 
   server.post("/api/starter-sides", async (req) => {
-    const { titles } = z.object({ titles: z.array(z.string()).optional() }).parse(req.body ?? {});
-    return addStarterSides(store, titles);
+    const { titles, maxCalories } = z.object({ titles: z.array(z.string()).optional(), maxCalories: MaxCalories }).parse(req.body ?? {});
+    return addStarterSides(store, titles, { maxCalories });
   });
 
   server.get<{ Params: { slug: string } }>("/api/recipes/:slug", async (req) => load(req.params.slug));

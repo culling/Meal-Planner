@@ -89,7 +89,9 @@ The app only fetches links you paste. It checks each site's robots.txt and makes
 
 ### Basic sides
 
-**More → Basic sides** adds plain everyday sides in one go: mashed potatoes, roast potatoes, cooked white rice, cooked brown rice, steamed green beans, steamed broccoli, and a side salad with dressing. Untick any you don't want. They become ordinary side recipes that you can edit or delete, with estimated nutrition and fridge/freezer times. A side you delete is offered again.
+**More → Basic sides** adds plain everyday sides in one go: mashed potatoes, roast potatoes, cooked white rice, cooked brown rice, steamed green beans, steamed broccoli, and a side salad with dressing. Each one shows the size of a serving in grams and its calories. Untick any you don't want. To keep sides small, type a number in **Most calories per serving**: a side over it is shared into more, smaller servings of the same batch (mashed potatoes at 200 kcal serves 6 at about 195 g each instead of 4 at 290 g), so the ingredient amounts stay as they are. They become ordinary side recipes that you can edit or delete, with estimated nutrition and fridge/freezer times. The serving size is shown on the recipe next to **Servings**, and the recipe's notes say how it was worked out. A side you delete is offered again.
+
+![Basic sides](screenshots/desktop-more-basic-sides.png)
 
 ## 4. Saved photos
 

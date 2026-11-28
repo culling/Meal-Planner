@@ -8,7 +8,10 @@ import type { Nutrients } from "./schemas";
 interface StarterSide {
   title: string;
   servings: number;
-  servingDescription: string;
+  /** cooked weight of one serving, in grams, at the recipe's own number of servings */
+  grams: number;
+  /** a handy measure to go with the grams, e.g. "about 1 cup" */
+  measure?: string;
   prep: number;
   cook: number;
   tags: string[];
@@ -35,7 +38,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Mashed Potatoes",
     servings: 4,
-    servingDescription: "about 1 cup",
+    grams: 290,
+    measure: "about 1¼ cups",
     prep: 10,
     cook: 20,
     tags: ["basic side", "potato"],
@@ -53,7 +57,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Roast Potatoes",
     servings: 4,
-    servingDescription: "about 250 g",
+    grams: 175,
+    measure: "6–8 chunks",
     prep: 10,
     cook: 50,
     tags: ["basic side", "potato"],
@@ -72,7 +77,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Cooked White Rice",
     servings: 4,
-    servingDescription: "about ¾ cup cooked",
+    grams: 190,
+    measure: "about 1¼ cups cooked",
     prep: 2,
     cook: 20,
     tags: ["basic side", "rice"],
@@ -91,7 +97,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Cooked Brown Rice",
     servings: 4,
-    servingDescription: "about ¾ cup cooked",
+    grams: 200,
+    measure: "about 1¼ cups cooked",
     prep: 2,
     cook: 45,
     tags: ["basic side", "rice"],
@@ -110,7 +117,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Steamed Green Beans",
     servings: 4,
-    servingDescription: "about 100 g",
+    grams: 105,
+    measure: "a good handful",
     prep: 5,
     cook: 6,
     tags: ["basic side", "vegetables", "quick"],
@@ -127,7 +135,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Steamed Broccoli",
     servings: 4,
-    servingDescription: "about 125 g",
+    grams: 125,
+    measure: "about 1½ cups of florets",
     prep: 5,
     cook: 5,
     tags: ["basic side", "vegetables", "quick"],
@@ -144,7 +153,8 @@ export const STARTER_SIDES: StarterSide[] = [
   {
     title: "Side Salad with Dressing",
     servings: 4,
-    servingDescription: "a small bowl",
+    grams: 190,
+    measure: "a small bowl",
     prep: 10,
     cook: 0,
     tags: ["basic side", "salad", "vegetables", "quick"],
@@ -171,22 +181,52 @@ export const STARTER_SIDES: StarterSide[] = [
   },
 ];
 
-function toInput(s: StarterSide): NewRecipeInput {
+/** Sizes are rounded to the nearest 5 g; nutrients to whole numbers (one decimal under 10). */
+const round5 = (g: number) => Math.max(5, Math.round(g / 5) * 5);
+const roundN = (v: number | null) => (v == null ? null : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+
+export interface SizedSide {
+  title: string;
+  servings: number;
+  grams: number;
+  calories: number;
+  /** true when the servings were made smaller to stay under the calorie limit */
+  shrunk: boolean;
+}
+
+/**
+ * Fit a side under a calorie limit per serving: the batch stays the same (so the amounts stay round) and is shared
+ * into more, smaller servings. Without a limit, or when it already fits, it's left as it is.
+ */
+export function sizeSide(s: StarterSide, maxCalories?: number | null): SizedSide & { factor: number } {
+  const kcal = s.nutrition.calories ?? 0;
+  const servings = maxCalories && kcal > maxCalories ? Math.ceil((kcal * s.servings) / maxCalories) : s.servings;
+  const factor = s.servings / servings;
+  return { title: s.title, servings, grams: round5(s.grams * factor), calories: Math.round(kcal * factor), shrunk: servings !== s.servings, factor };
+}
+
+function toInput(s: StarterSide, maxCalories?: number | null): NewRecipeInput {
+  const size = sizeSide(s, maxCalories);
+  const perServing = Object.fromEntries(Object.entries(s.nutrition).map(([k, v]) => [k, roundN(v == null ? null : v * size.factor)])) as Nutrients;
+  perServing.calories = size.calories;
+  const sizeNote = size.shrunk
+    ? `One serving is about ${size.grams} g cooked (${size.calories} kcal): the batch is shared into ${size.servings} smaller servings to stay under ${maxCalories} kcal each.`
+    : `One serving is about ${size.grams} g cooked (${s.measure ? `${s.measure}, ` : ""}${size.calories} kcal).`;
   return {
     title: s.title,
-    servings: s.servings,
-    servingDescription: s.servingDescription,
+    servings: size.servings,
+    servingDescription: size.shrunk ? `about ${size.grams} g` : `about ${size.grams} g${s.measure ? ` (${s.measure})` : ""}`,
     times: { prepMinutes: s.prep, cookMinutes: s.cook, totalMinutes: s.prep + s.cook },
     tags: s.tags,
     course: ["side"],
     role: ["side"],
     diet: s.diet,
     source: { type: "manual", url: null, site: null, author: null, book: null, importedAt: null },
-    nutrition: { perServing: s.nutrition, source: "estimated", confidence: "medium", calculatedAt: null, breakdown: [] },
+    nutrition: { perServing, source: "estimated", confidence: "medium", calculatedAt: null, breakdown: [] },
     leftovers: { ...s.leftovers, source: "manual" },
     ingredientsMd: s.ingredients.map((i) => `- ${i}`).join("\n"),
     methodMd: s.method.map((m, i) => `${i + 1}. ${m}`).join("\n"),
-    sourceNotes: s.notes ?? "",
+    sourceNotes: [sizeNote, s.notes].filter(Boolean).join("\n\n"),
   };
 }
 
@@ -199,7 +239,7 @@ export function missingStarterSides(store: DataStore): string[] {
 }
 
 /** Add the basic sides that are missing (all of them, or just the titles given). Returns the new recipes' slugs. */
-export async function addStarterSides(store: DataStore, titles?: string[]): Promise<{ added: { slug: string; title: string }[]; skipped: string[] }> {
+export async function addStarterSides(store: DataStore, titles?: string[], opts: { maxCalories?: number | null } = {}): Promise<{ added: { slug: string; title: string }[]; skipped: string[] }> {
   const missing = new Set(missingStarterSides(store).map(key));
   const wanted = titles ? new Set(titles.map(key)) : null;
   const added: { slug: string; title: string }[] = [];
@@ -210,7 +250,7 @@ export async function addStarterSides(store: DataStore, titles?: string[]): Prom
       skipped.push(s.title);
       continue;
     }
-    const r = await store.createRecipe(toInput(s));
+    const r = await store.createRecipe(toInput(s, opts.maxCalories));
     added.push({ slug: r.slug, title: r.meta.title });
   }
   return { added, skipped };
