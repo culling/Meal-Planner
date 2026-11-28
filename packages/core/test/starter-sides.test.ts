@@ -43,18 +43,31 @@ describe("basic sides", () => {
     expect(missingStarterSides(ctx.store)).toEqual([]);
   });
 
+  it("with both limits, the stricter one decides (100 g or 100 kcal, whichever is smaller)", () => {
+    const side = (t: string) => STARTER_SIDES.find((s) => s.title === t)!;
+    expect(sizeSide(side("Mashed Potatoes"), { maxCalories: 100, maxGrams: 100 })).toMatchObject({ servings: 12, grams: 95, calories: 100 });
+    expect(sizeSide(side("Roast Potatoes"), { maxCalories: 100, maxGrams: 100 })).toMatchObject({ servings: 12, grams: 60, calories: 97 }); // calories decide
+    expect(sizeSide(side("Steamed Broccoli"), { maxCalories: 100, maxGrams: 100 })).toMatchObject({ servings: 5, grams: 100, calories: 40 }); // grams decide
+    expect(sizeSide(side("Steamed Green Beans"), { maxCalories: 100, maxGrams: 100 })).toMatchObject({ servings: 5, grams: 85, calories: 44 });
+    for (const s of STARTER_SIDES) {
+      const z = sizeSide(s, { maxCalories: 100, maxGrams: 100 });
+      expect(z.grams).toBeLessThanOrEqual(100);
+      expect(z.calories).toBeLessThanOrEqual(100);
+    }
+  });
+
   it("keeps every serving under a calorie limit by sharing the same batch into more, smaller servings", async () => {
     const mash = STARTER_SIDES.find((s) => s.title === "Mashed Potatoes")!;
     expect(sizeSide(mash)).toMatchObject({ servings: 4, grams: 290, calories: 300, shrunk: false });
-    expect(sizeSide(mash, 400)).toMatchObject({ servings: 4, shrunk: false }); // already fits: never made bigger
-    expect(sizeSide(mash, 200)).toMatchObject({ servings: 6, grams: 195, calories: 200, shrunk: true });
+    expect(sizeSide(mash, { maxCalories: 400 })).toMatchObject({ servings: 4, shrunk: false }); // already fits: never made bigger
+    expect(sizeSide(mash, { maxCalories: 200 })).toMatchObject({ servings: 6, grams: 195, calories: 200, shrunk: true });
 
     const { added } = await addStarterSides(ctx.store, ["Mashed Potatoes", "Steamed Broccoli"], { maxCalories: 200 });
     const r = ctx.store.requireRecipe(added[0].slug);
     expect(r.meta.servings).toBe(6);
     expect(r.meta.nutrition.perServing).toMatchObject({ calories: 200, proteinG: 3.7, fatG: 7.7 });
     expect(r.meta.servingDescription).toBe("about 195 g");
-    expect(r.sourceNotes).toContain("shared into 6 smaller servings to stay under 200 kcal");
+    expect(r.sourceNotes).toContain("shared into 6 smaller servings to keep each one to at most 200 kcal");
     expect(r.ingredients[0]).toMatchObject({ quantity: 1, unit: "kg" }); // the amounts stay as they were
     expect(ctx.store.requireRecipe("steamed-broccoli").meta.servings).toBe(4); // 50 kcal already fits
   });

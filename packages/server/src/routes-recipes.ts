@@ -8,6 +8,7 @@ import {
   NotFoundError,
   ValidationError,
   applyBreakdown,
+  DEFAULT_SIDE_LIMITS,
   STARTER_SIDES,
   addStarterSides,
   filtersFromQuery,
@@ -52,21 +53,23 @@ export function registerRecipeRoutes(server: FastifyInstance, app: App) {
     };
   });
 
-  /** Plain everyday sides (mash, rice, steamed greens…) that can be added with one tap; `?maxCalories=` previews their sizes. */
-  const MaxCalories = z.coerce.number().int().min(20).max(3000).nullable().optional();
+  /** Plain everyday sides (mash, rice, steamed greens…) that can be added with one tap; `?maxCalories=&maxGrams=` previews their sizes. */
+  const Limit = (max: number) => z.union([z.literal("").transform(() => null), z.coerce.number().int().min(10).max(max)]).nullable().optional();
+  const Limits = z.object({ maxCalories: Limit(3000), maxGrams: Limit(2000) });
   server.get("/api/starter-sides", async (req) => {
-    const { maxCalories } = z.object({ maxCalories: z.union([z.literal("").transform(() => null), MaxCalories]) }).parse(req.query);
+    const limits = Limits.parse(req.query);
     const missing = new Set(missingStarterSides(store));
     return {
       all: STARTER_SIDES.map((s) => s.title),
       missing: [...missing],
-      sides: STARTER_SIDES.map((s) => ({ ...sizeSide(s, maxCalories), factor: undefined, missing: missing.has(s.title) })),
+      defaults: DEFAULT_SIDE_LIMITS,
+      sides: STARTER_SIDES.map((s) => ({ ...sizeSide(s, limits), factor: undefined, missing: missing.has(s.title) })),
     };
   });
 
   server.post("/api/starter-sides", async (req) => {
-    const { titles, maxCalories } = z.object({ titles: z.array(z.string()).optional(), maxCalories: MaxCalories }).parse(req.body ?? {});
-    return addStarterSides(store, titles, { maxCalories });
+    const { titles, ...limits } = Limits.extend({ titles: z.array(z.string()).optional() }).parse(req.body ?? {});
+    return addStarterSides(store, titles, limits);
   });
 
   server.get<{ Params: { slug: string } }>("/api/recipes/:slug", async (req) => load(req.params.slug));

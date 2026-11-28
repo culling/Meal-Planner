@@ -50,15 +50,22 @@ interface SideSize {
   missing: boolean;
 }
 
-/** One tap to add plain everyday sides (mash, rice, steamed greens, a side salad) as ordinary recipes, optionally under a calorie limit per serving. */
+/** A whole number in range, or null for "no limit" (empty or out of range). */
+const limitOf = (text: string, max: number) => (/^\d+$/.test(text.trim()) && Number(text) >= 10 && Number(text) <= max ? Number(text) : null);
+
+/** One tap to add plain everyday sides (mash, rice, steamed greens, a side salad) as ordinary recipes, sized to stay under a weight and calorie limit per serving. */
 function BasicSides() {
   const qc = useQueryClient();
   const toast = useToast();
-  const [maxText, setMaxText] = useState("");
-  const max = /^\d+$/.test(maxText.trim()) && Number(maxText) >= 20 && Number(maxText) <= 3000 ? Number(maxText) : null;
+  // both start at 100: a serving is at most 100 g or 100 kcal, whichever is smaller; empty means no limit
+  const [kcalText, setKcalText] = useState("100");
+  const [gramsText, setGramsText] = useState("100");
+  const maxCalories = limitOf(kcalText, 3000);
+  const maxGrams = limitOf(gramsText, 2000);
+  const query = new URLSearchParams({ maxCalories: String(maxCalories ?? ""), maxGrams: String(maxGrams ?? "") }).toString();
   const { data } = useQuery({
-    queryKey: ["starter-sides", max],
-    queryFn: () => api.get<{ all: string[]; sides: SideSize[] }>(`/api/starter-sides${max ? `?maxCalories=${max}` : ""}`),
+    queryKey: ["starter-sides", maxCalories, maxGrams],
+    queryFn: () => api.get<{ all: string[]; sides: SideSize[] }>(`/api/starter-sides?${query}`),
     placeholderData: (prev) => prev,
   });
   const [unticked, setUnticked] = useState<string[]>([]);
@@ -69,7 +76,7 @@ function BasicSides() {
   const add = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ added: { slug: string; title: string }[] }>("/api/starter-sides", { titles: picked, maxCalories: max });
+      const r = await api.post<{ added: { slug: string; title: string }[] }>("/api/starter-sides", { titles: picked, maxCalories, maxGrams });
       toast(`Added ${r.added.length} side${r.added.length === 1 ? "" : "s"} — find them under Sides on the Recipes page`);
       setUnticked([]);
       await qc.invalidateQueries();
@@ -91,10 +98,20 @@ function BasicSides() {
       </div>
       {missing.length > 0 && (
         <>
-          <div className="field" style={{ maxWidth: 260 }}>
-            <label htmlFor="sides-max">Most calories per serving</label>
-            <input id="sides-max" className="input" inputMode="numeric" placeholder="No limit" value={maxText} onChange={(e) => setMaxText(e.target.value.replace(/[^\d]/g, ""))} />
-            <div className="hint">{maxText && !max ? "Between 20 and 3000 kcal." : "Sides over this are shared into more, smaller servings of the same batch."}</div>
+          <div className="grid2" style={{ maxWidth: 420 }}>
+            <div className="field">
+              <label htmlFor="sides-max-g">Most grams per serving</label>
+              <input id="sides-max-g" className="input" inputMode="numeric" placeholder="No limit" value={gramsText} onChange={(e) => setGramsText(e.target.value.replace(/[^\d]/g, ""))} />
+            </div>
+            <div className="field">
+              <label htmlFor="sides-max">Most calories per serving</label>
+              <input id="sides-max" className="input" inputMode="numeric" placeholder="No limit" value={kcalText} onChange={(e) => setKcalText(e.target.value.replace(/[^\d]/g, ""))} />
+            </div>
+          </div>
+          <div className="small muted" style={{ marginTop: -6 }}>
+            {(gramsText && !maxGrams) || (kcalText && !maxCalories)
+              ? "Use 10–2000 g and 10–3000 kcal, or leave a box empty for no limit."
+              : "A side over either limit is shared into more, smaller servings of the same batch, so the ingredient amounts don't change."}
           </div>
           <div className="stack tight">
             {missing.map((s) => (

@@ -52,9 +52,17 @@ test("the basic sides are added from the More page, only the ones ticked", async
   await page.goto("/more");
   const box = page.getByTestId("basic-sides");
   await expect(box.getByRole("heading", { name: "Basic sides" })).toBeVisible();
+  // 100 g and 100 kcal to start with, whichever is smaller
+  await expect(box.getByLabel("Most grams per serving")).toHaveValue("100");
+  await expect(box.getByLabel("Most calories per serving")).toHaveValue("100");
+  await expect(box.getByText("Mashed Potatoes · 95 g, 100 kcal per serving (serves 12)")).toBeVisible();
+  await expect(box.getByText("Steamed Broccoli · 100 g, 40 kcal per serving (serves 5)")).toBeVisible();
+  // no limits: the sides at their own size
+  await box.getByLabel("Most grams per serving").fill("");
+  await box.getByLabel("Most calories per serving").fill("");
   await expect(box.getByText("Mashed Potatoes · 290 g, 300 kcal per serving")).toBeVisible();
-  await box.getByLabel("Most calories per serving").fill("200");
-  await expect(box.getByText("Mashed Potatoes · 195 g, 200 kcal per serving (serves 6)")).toBeVisible();
+  await box.getByLabel("Most grams per serving").fill("100");
+  await box.getByLabel("Most calories per serving").fill("100");
   await shot(page, "more-basic-sides");
   await box.getByLabel(/^Side Salad with Dressing/).uncheck();
   await box.getByRole("button", { name: "Add 6 sides" }).click();
@@ -63,8 +71,8 @@ test("the basic sides are added from the More page, only the ones ticked", async
   await page.goto("/recipes/cooked-brown-rice");
   await expect(page.getByRole("heading", { level: 1, name: "Cooked Brown Rice" })).toBeVisible();
   await page.goto("/recipes/mashed-potatoes");
-  await expect(page.getByTestId("serving-size")).toHaveText("A serving is about 195 g.");
+  await expect(page.getByTestId("serving-size")).toHaveText("A serving is about 95 g.");
   await page.getByText("Notes from the original recipe").click();
-  await expect(page.getByText(/One serving is about 195 g cooked \(200 kcal\)/)).toBeVisible();
+  await expect(page.getByText(/One serving is about 95 g cooked \(100 kcal\): the batch is shared into 12 smaller servings to keep each one to at most 100 g and 100 kcal/)).toBeVisible();
   for (const slug of ["mashed-potatoes", "roast-potatoes", "cooked-white-rice", "cooked-brown-rice", "steamed-green-beans", "steamed-broccoli"]) await request.delete(`/api/recipes/${slug}`);
 });

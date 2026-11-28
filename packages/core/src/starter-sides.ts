@@ -190,27 +190,42 @@ export interface SizedSide {
   servings: number;
   grams: number;
   calories: number;
-  /** true when the servings were made smaller to stay under the calorie limit */
+  /** true when the servings were made smaller to stay under the limits */
   shrunk: boolean;
 }
 
+/** Most a serving may weigh or provide; either can be left out. The default is 100 g and 100 kcal, whichever is smaller. */
+export interface SideLimits {
+  maxCalories?: number | null;
+  maxGrams?: number | null;
+}
+export const DEFAULT_SIDE_LIMITS = { maxCalories: 100, maxGrams: 100 } as const;
+
 /**
- * Fit a side under a calorie limit per serving: the batch stays the same (so the amounts stay round) and is shared
- * into more, smaller servings. Without a limit, or when it already fits, it's left as it is.
+ * Fit a side under the limits per serving: the batch stays the same (so the amounts stay round) and is shared into
+ * enough servings that each one is under both limits. Without limits, or when it already fits, it's left as it is.
  */
-export function sizeSide(s: StarterSide, maxCalories?: number | null): SizedSide & { factor: number } {
+export function sizeSide(s: StarterSide, limits: SideLimits = {}): SizedSide & { factor: number } {
   const kcal = s.nutrition.calories ?? 0;
-  const servings = maxCalories && kcal > maxCalories ? Math.ceil((kcal * s.servings) / maxCalories) : s.servings;
+  const needed = (per: number, max?: number | null) => (max && per > max ? Math.ceil((per * s.servings) / max) : s.servings);
+  const servings = Math.max(needed(kcal, limits.maxCalories), needed(s.grams, limits.maxGrams));
   const factor = s.servings / servings;
-  return { title: s.title, servings, grams: round5(s.grams * factor), calories: Math.round(kcal * factor), shrunk: servings !== s.servings, factor };
+  // rounded to 5 g, but never shown over the limit because of the rounding
+  const grams = Math.min(round5(s.grams * factor), limits.maxGrams && servings !== s.servings ? limits.maxGrams : Infinity);
+  return { title: s.title, servings, grams, calories: Math.round(kcal * factor), shrunk: servings !== s.servings, factor };
 }
 
-function toInput(s: StarterSide, maxCalories?: number | null): NewRecipeInput {
-  const size = sizeSide(s, maxCalories);
+function describeLimits(l: SideLimits): string {
+  const parts = [l.maxGrams ? `${l.maxGrams} g` : null, l.maxCalories ? `${l.maxCalories} kcal` : null].filter(Boolean);
+  return parts.join(" and ");
+}
+
+function toInput(s: StarterSide, limits: SideLimits): NewRecipeInput {
+  const size = sizeSide(s, limits);
   const perServing = Object.fromEntries(Object.entries(s.nutrition).map(([k, v]) => [k, roundN(v == null ? null : v * size.factor)])) as Nutrients;
   perServing.calories = size.calories;
   const sizeNote = size.shrunk
-    ? `One serving is about ${size.grams} g cooked (${size.calories} kcal): the batch is shared into ${size.servings} smaller servings to stay under ${maxCalories} kcal each.`
+    ? `One serving is about ${size.grams} g cooked (${size.calories} kcal): the batch is shared into ${size.servings} smaller servings to keep each one to at most ${describeLimits(limits)}.`
     : `One serving is about ${size.grams} g cooked (${s.measure ? `${s.measure}, ` : ""}${size.calories} kcal).`;
   return {
     title: s.title,
@@ -239,7 +254,7 @@ export function missingStarterSides(store: DataStore): string[] {
 }
 
 /** Add the basic sides that are missing (all of them, or just the titles given). Returns the new recipes' slugs. */
-export async function addStarterSides(store: DataStore, titles?: string[], opts: { maxCalories?: number | null } = {}): Promise<{ added: { slug: string; title: string }[]; skipped: string[] }> {
+export async function addStarterSides(store: DataStore, titles?: string[], limits: SideLimits = {}): Promise<{ added: { slug: string; title: string }[]; skipped: string[] }> {
   const missing = new Set(missingStarterSides(store).map(key));
   const wanted = titles ? new Set(titles.map(key)) : null;
   const added: { slug: string; title: string }[] = [];
@@ -250,7 +265,7 @@ export async function addStarterSides(store: DataStore, titles?: string[], opts:
       skipped.push(s.title);
       continue;
     }
-    const r = await store.createRecipe(toInput(s, opts.maxCalories));
+    const r = await store.createRecipe(toInput(s, limits));
     added.push({ slug: r.slug, title: r.meta.title });
   }
   return { added, skipped };
