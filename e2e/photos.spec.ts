@@ -178,11 +178,31 @@ test("a recipe read from a photo starts with the page as its main photo, which c
   await expect(hero).toHaveAttribute("src", /\/images\/hero-crop-[a-z0-9]+\.jpg/);
   await expect.poll(() => hero.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && Math.abs(i.naturalWidth - i.naturalHeight) <= 2)).toBe(true);
 
+  // the recipe cards use the cropped copy too, and keep their 4:3 shape whatever the photo's shape
+  const card = page.locator(".rcard", { hasText: "Tasty Daal Curry" });
+  const cardShape = async () => {
+    const b = (await card.locator(".pic").boundingBox())!;
+    return Math.round((b.width / b.height) * 100) / 100;
+  };
+  await page.getByRole("link", { name: "Recipes" }).first().click();
+  await page.getByPlaceholder(/Search recipes/).fill("Tasty Daal");
+  await expect(card.locator(".pic img")).toHaveAttribute("src", /\/images\/hero-crop-[a-z0-9]+\.jpg/);
+  expect(await cardShape()).toBeCloseTo(4 / 3, 1);
+  await card.click();
+
   // opening it again puts the frame back as it was; the whole page can be used again
   await page.getByRole("button", { name: "Crop the main photo" }).click();
   await expect(dialog.getByRole("tab", { name: "Square" })).toHaveAttribute("aria-selected", "true");
   await dialog.getByRole("button", { name: "Use the whole photo" }).click();
   await expect(hero).toHaveAttribute("src", /source-page-1\.jpg/);
+  // a tall page doesn't stretch the recipe page's photo box or the card
+  const heroBox = (await page.locator(".hero").boundingBox())!;
+  expect(heroBox.width / heroBox.height).toBeCloseTo(16 / 9, 1);
+  await page.getByRole("link", { name: "Recipes" }).first().click();
+  await page.getByPlaceholder(/Search recipes/).fill("Tasty Daal");
+  await expect(card.locator(".pic img")).toHaveAttribute("src", /source-page-1\.jpg/);
+  await expect.poll(() => card.locator(".pic img").evaluate((i: HTMLImageElement) => i.complete && i.naturalHeight > i.naturalWidth)).toBe(true);
+  expect(await cardShape()).toBeCloseTo(4 / 3, 1);
 });
 
 test("a photo that has been read opens for checking from its “Read — check it” label", async ({ page }) => {

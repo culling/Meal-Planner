@@ -224,8 +224,9 @@ button.chip { cursor: pointer; }
 @media (min-width: 700px) { .cards { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; } }
 .rcard { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; color: var(--ink); text-decoration: none !important; border: 1px solid var(--line); position: relative; }
 .rcard:hover { transform: translateY(-2px); transition: transform 0.12s; }
-.rcard .pic { aspect-ratio: 4 / 3; background: linear-gradient(135deg, var(--primary-soft), var(--amber-soft)); display: flex; align-items: center; justify-content: center; font-size: 2.6rem; }
-.rcard .pic img { width: 100%; height: 100%; object-fit: cover; }
+.rcard .pic { aspect-ratio: 4 / 3; position: relative; overflow: hidden; flex: none; background: linear-gradient(135deg, var(--primary-soft), var(--amber-soft)); display: flex; align-items: center; justify-content: center; font-size: 2.6rem; }
+/* absolutely placed so a tall photo (a book page, a phone screenshot) can't stretch the card past its shape */
+.rcard .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .rcard .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .rcard .title { font-weight: 800; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rcard .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.8rem; color: var(--ink-soft); }
@@ -235,7 +236,7 @@ button.chip { cursor: pointer; }
 
 /* ---------- recipe page ---------- */
 .hero { position: relative; border-radius: var(--radius); overflow: hidden; background: linear-gradient(135deg, var(--primary-soft), var(--amber-soft)); aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; font-size: 4rem; box-shadow: var(--shadow); }
-.hero img { width: 100%; height: 100%; object-fit: cover; }
+.hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hero .hero-actions { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; }
 .round { width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.92); color: #2b2118; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .round svg { width: 21px; height: 21px; }
