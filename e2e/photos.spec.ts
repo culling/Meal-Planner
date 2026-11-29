@@ -149,6 +149,33 @@ test("read later with a model you pick; the result is checked, saved, and the ph
   await expect(h1(page, "Tasty Daal Curry")).toBeVisible();
 });
 
+test("a photo that has been read opens for checking from its “Read — check it” label", async ({ page }) => {
+  desktopOnly();
+  // pretend grans-pancakes has been read in the background
+  await page.route("**/api/photos", async (route) => {
+    const json = await (await route.fetch()).json();
+    json.photos = json.photos.map((p: any) => (p.id === "grans-pancakes" ? { ...p, hasDraft: true } : p));
+    await route.fulfill({ json });
+  });
+  await page.route("**/api/photos/grans-pancakes", async (route) => {
+    const json = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...json, draft: { title: "Gran's Pancakes", readAt: new Date().toISOString(), model: "qwen3-vl:8b", provider: "ollama" } } });
+  });
+  await page.route("**/api/photos/grans-pancakes/draft", (route) => route.fulfill({ json: { draft: draft("grans-pancakes", "Gran's Pancakes") } }));
+
+  // from the card on the list
+  await page.goto("/photos");
+  await page.locator(".rcard", { hasText: "Gran's Pancakes (thick)" }).getByRole("button", { name: "Read — check it" }).click();
+  await expect(page).toHaveURL(/\/import\/review$/);
+  await expect(page.getByPlaceholder("Butter Chicken")).toHaveValue("Gran's Pancakes");
+
+  // and from the label at the top of the photo's own page
+  await page.goto("/photos/grans-pancakes");
+  await page.getByRole("button", { name: "Read — check it" }).click();
+  await expect(page).toHaveURL(/\/import\/review$/);
+  await expect(page.getByPlaceholder("Butter Chicken")).toHaveValue("Gran's Pancakes");
+});
+
 test("a failed reading keeps the photo and says what happened", async ({ page }) => {
   desktopOnly();
   await page.route("**/api/photos/grans-pancakes/read", (route) => route.fulfill({ json: { jobId: "bad" } }));

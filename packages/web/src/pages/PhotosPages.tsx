@@ -10,9 +10,40 @@ import type { RecipeDraft } from "@mp/core/shared";
 
 const thumb = (p: PhotoInfo) => `/api/photos/${p.id}/images/${p.images[0]}?w=480`;
 
+/** Opens a photo's saved reading on the review page. */
+function useOpenDraft() {
+  const nav = useNavigate();
+  const toast = useToast();
+  return async (photoId: string) => {
+    try {
+      const r = await api.get<{ draft: RecipeDraft | null }>(`/api/photos/${photoId}/draft`);
+      if (!r.draft) return toast("That reading is gone — read it again", "bad");
+      setReviewDraft(r.draft);
+      nav("/import/review");
+    } catch (e) {
+      toast(errMsg(e), "bad");
+    }
+  };
+}
+
 function StatusChip({ p }: { p: PhotoInfo }) {
+  const openDraft = useOpenDraft();
   if (p.status === "done") return <span className="chip green">Recipe made</span>;
-  if (p.hasDraft) return <span className="chip blue">Read — check it</span>;
+  if (p.hasDraft)
+    return (
+      <button
+        type="button"
+        className="chip blue"
+        title="Open the reading to check it and save it as a recipe"
+        onClick={(e) => {
+          e.preventDefault(); // it sits inside the card's link
+          e.stopPropagation();
+          void openDraft(p.id);
+        }}
+      >
+        Read — check it
+      </button>
+    );
   return <span className="chip amber">Waiting</span>;
 }
 
@@ -149,6 +180,7 @@ const MODEL_DEFAULT = "";
 export function PhotoPage() {
   const { id } = useParams();
   const nav = useNavigate();
+  const openDraftOf = useOpenDraft();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -236,12 +268,7 @@ export function PhotoPage() {
     }
   };
 
-  const openDraft = async () => {
-    const r = await api.get<{ draft: RecipeDraft | null }>(`/api/photos/${photo.id}/draft`);
-    if (!r.draft) return toast("That reading is gone — read it again", "bad");
-    setReviewDraft(r.draft);
-    nav("/import/review");
-  };
+  const openDraft = () => openDraftOf(photo.id);
 
   const typeItIn = async () => {
     try {
