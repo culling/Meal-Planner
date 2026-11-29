@@ -149,6 +149,42 @@ test("read later with a model you pick; the result is checked, saved, and the ph
   await expect(h1(page, "Tasty Daal Curry")).toBeVisible();
 });
 
+test("a recipe read from a photo starts with the page as its main photo, which can be cropped and un-cropped", async ({ page }) => {
+  await page.goto("/recipes/tasty-daal-curry");
+  const hero = page.locator(".hero img");
+  await expect(hero).toHaveAttribute("src", /\/images\/tasty-daal-curry\/images\/source-page-1\.jpg/);
+
+  await page.getByRole("button", { name: "Crop the main photo" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Main photo" })).toBeVisible();
+  const frame = dialog.getByTestId("crop-frame");
+  await expect(frame).toBeVisible();
+  await dialog.getByRole("tab", { name: "Square" }).click();
+  await dialog.getByLabel("Zoom").fill("2");
+  // drag the frame towards the top left corner
+  const box = (await frame.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 400, box.y - 400, { steps: 5 });
+  await page.mouse.up();
+  const moved = (await frame.boundingBox())!;
+  const stage = (await dialog.getByTestId("crop-stage").boundingBox())!;
+  expect(Math.abs(moved.x - stage.x)).toBeLessThan(3);
+  expect(Math.abs(moved.y - stage.y)).toBeLessThan(3);
+  expect(Math.abs(moved.width - moved.height)).toBeLessThan(3); // square
+  if (isPhone()) await shot(page, "recipe-crop");
+  await dialog.getByRole("button", { name: "Save crop" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(hero).toHaveAttribute("src", /\/images\/hero-crop-[a-z0-9]+\.jpg/);
+  await expect.poll(() => hero.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && Math.abs(i.naturalWidth - i.naturalHeight) <= 2)).toBe(true);
+
+  // opening it again puts the frame back as it was; the whole page can be used again
+  await page.getByRole("button", { name: "Crop the main photo" }).click();
+  await expect(dialog.getByRole("tab", { name: "Square" })).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("button", { name: "Use the whole photo" }).click();
+  await expect(hero).toHaveAttribute("src", /source-page-1\.jpg/);
+});
+
 test("a photo that has been read opens for checking from its “Read — check it” label", async ({ page }) => {
   desktopOnly();
   // pretend grans-pancakes has been read in the background

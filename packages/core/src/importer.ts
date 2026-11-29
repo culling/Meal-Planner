@@ -369,6 +369,9 @@ export class Importer {
         await fs.rm(this.store.photos.draftFile(photo.id), { force: true });
       }
     }
+    // a recipe read from photos starts with its first page as the main photo (it can be changed or cropped later)
+    const firstPage = result.meta.images.gallery.find((g) => g.kind === "source-page");
+    if (!result.meta.images.hero && firstPage) result = await this.store.setHero(recipe.slug, firstPage.file);
     return result;
   }
 }

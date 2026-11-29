@@ -91,6 +91,7 @@ describe("saved photos", () => {
 
     const recipe = await importer.confirm(remembered!.draft);
     expect(recipe.meta.images.gallery.map((g) => g.kind)).toEqual(["source-page"]);
+    expect(recipe.meta.images.hero).toBe(recipe.meta.images.gallery[0].file); // the first page starts as the main photo
     expect(recipe.meta.source.book?.title).toBe("Veggie");
     const photo = await ctx.store.photos.require("daal-curry");
     expect(photo).toMatchObject({ status: "done", recipe: recipe.slug });

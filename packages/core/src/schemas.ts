@@ -131,6 +131,15 @@ export const GalleryItemSchema = z
   .passthrough();
 export type GalleryItem = z.infer<typeof GalleryItemSchema>;
 
+export const HeroCropSchema = z.object({
+  source: z.string(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().gt(0).max(1),
+  h: z.number().gt(0).max(1),
+});
+export type HeroCrop = z.infer<typeof HeroCropSchema>;
+
 export const RecipeRoleSchema = z.enum(["main", "side"]);
 export type RecipeRole = z.infer<typeof RecipeRoleSchema>;
 
@@ -171,10 +180,12 @@ export const RecipeMetaSchema = z
     images: z
       .object({
         hero: z.string().nullable().default(null),
+        /** when the main photo is a cropped copy: the photo it was cut from and the crop, as fractions (0–1) of that photo */
+        heroCrop: HeroCropSchema.nullable().default(null),
         gallery: z.array(GalleryItemSchema).default([]),
       })
       .passthrough()
-      .default({ hero: null, gallery: [] }),
+      .default({ hero: null, heroCrop: null, gallery: [] }),
     createdAt: z.string().nullable().default(null),
     updatedAt: z.string().nullable().default(null),
   })

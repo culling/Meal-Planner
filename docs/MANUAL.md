@@ -145,7 +145,10 @@ If a calorie filter leaves recipes out because they have no calorie data, the ap
 - **Tick ingredients** as you go.
 - **Add to plan** puts it on a day and meal.
 - **Cooked it** adds it to the **cook log** with an optional star rating. "Last cooked" and "not cooked lately" use this.
-- **♥** favourite, **hide**, and a **camera** button for a main photo.
+- **♥** favourite, **hide**, a **crop** button for the main photo, and a **camera** button to upload a new one.
+- **The main photo.** A recipe read from photos starts with its first page as the main photo. Under **Photos**, **Use as main** picks a different one. The **crop** button cuts the main photo out of any of the recipe's photos, for example just the picture of the dish on a cookbook page. Pick the photo to crop from, then a shape (**Wide** fits the recipe page, **4:3** fits the recipe cards, or **Square**). Drag the frame and zoom in, then press **Save crop**. The photo itself is kept, so you can open the crop again to change it, or choose **Use the whole photo**.
+
+![Cropping the main photo](screenshots/phone-recipe-crop.png)
 - **Goes with** lists the recipes you serve with this one: **＋ Add a suggested recipe** adds one (Cowboy Chicken with the Cowboy Chicken Salad; rice and steamed greens with Salt and Pepper Tofu), ✕ removes it. A recipe that others list shows them under **Suggested with**, so you can find the way back. When you plan the recipe, its suggestions are offered too (see [Meals of several dishes](#meals-of-several-dishes)).
 
 ![Goes with](screenshots/desktop-recipe-goes-with.png)

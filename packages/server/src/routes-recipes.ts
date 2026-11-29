@@ -175,6 +175,14 @@ export function registerRecipeRoutes(server: FastifyInstance, app: App) {
     return load((await store.setHero(req.params.slug, file)).slug);
   });
 
+  /** Make the main photo a crop of one of the recipe's photos (the photo itself is kept); crop null = the whole photo. */
+  server.post<{ Params: { slug: string } }>("/api/recipes/:slug/hero/crop", async (req) => {
+    const b = z
+      .object({ source: z.string(), crop: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().gt(0).max(1), h: z.number().gt(0).max(1) }).nullable() })
+      .parse(req.body);
+    return load((await store.cropHero(req.params.slug, b.source, b.crop)).slug);
+  });
+
   server.get<{ Params: { slug: string; "*": string }; Querystring: { w?: string } }>("/images/:slug/*", async (req, reply) => {
     const file = req.params["*"];
     let full = store.imagePath(req.params.slug, file);

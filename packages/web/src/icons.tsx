@@ -52,3 +52,4 @@ export const Alert = (p: P) => base(<><path d="M12 3.500 2.500 20h19z" /><path d
 export const Upload = (p: P) => base(<><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v4h16v-4" /></>, p);
 export const Eye = (p: P) => base(<><path d="M2.500 12C4 8.500 7.500 6 12 6s8 2.500 9.500 6c-1.500 3.500-5 6-9.500 6s-8-2.500-9.500-6z" /><circle cx="12" cy="12" r="3" /></>, p);
 export const Share = (p: P) => base(<><circle cx="6" cy="12" r="2.500" /><circle cx="18" cy="6" r="2.500" /><circle cx="18" cy="18" r="2.500" /><path d="m8.200 10.800 7.600-3.600M8.200 13.200l7.600 3.600" /></>, p);
+export const Crop = (p: P) => base(<><path d="M6 2.500V18h15.500" /><path d="M2.500 6H18v15.500" /></>, p);

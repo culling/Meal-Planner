@@ -88,6 +88,9 @@ export interface RecipePatch extends Partial<Omit<RecipeMeta, "id">>, Partial<Bo
 
 export type ChangeEvent = { kind: "recipe" | "settings" | "plan" | "shopping" | "foods" | "photo"; id: string };
 
+/** The cropped copy used as the main photo (a new name each time, so browsers don't show an old crop); the photo it was cut from is kept. */
+const HERO_CROP_RE = /^images\/hero-crop-[a-z0-9]+\.jpg$/;
+
 const DEFAULT_SETTINGS_BODY = `# Settings
 
 Edit the values above. They are read when the app starts and whenever this file changes.
@@ -157,7 +160,19 @@ export class DataStore extends EventEmitter {
     await this.loadFoods();
     await this.loadAllRecipes();
     await this.rebucketPlans(); // no-op unless the saved plans were made for a different start day
+    await this.defaultHeroesOnce();
     if (this.cfg.watch) this.startWatching();
+  }
+
+  /** Once per data folder: recipes read from photos before they got a main photo get their first page as one. */
+  private async defaultHeroesOnce(): Promise<void> {
+    const marker = path.join(this.cacheDir, "done-default-heroes");
+    if (await exists(marker)) return;
+    for (const r of this.listRecipes()) {
+      const page = r.meta.images.gallery.find((g) => g.kind === "source-page");
+      if (!r.meta.images.hero && page) await this.setHero(r.slug, page.file).catch(() => undefined);
+    }
+    await fs.writeFile(marker, new Date().toISOString());
   }
 
   async close(): Promise<void> {
@@ -587,7 +602,7 @@ export class DataStore extends EventEmitter {
     const recipe = await this.mutateRecipe(
       slug,
       (meta) => {
-        if (input.kind === "hero") meta.images.hero = rel;
+        if (input.kind === "hero") (meta.images.hero = rel), (meta.images.heroCrop = null);
         else {
           const item: GalleryItem = { file: rel, kind: input.kind as GalleryItem["kind"] };
           if (input.step != null) item.step = input.step;
@@ -599,6 +614,7 @@ export class DataStore extends EventEmitter {
       },
       { reason: `Image for ${slug}`, touch: false },
     );
+    if (input.kind === "hero") await this.dropOldCrops(slug);
     await this.clearThumbs(slug);
     return { recipe, file: rel };
   }
@@ -619,10 +635,68 @@ export class DataStore extends EventEmitter {
       slug,
       (meta) => {
         meta.images.hero = file;
+        meta.images.heroCrop = null;
         return { meta };
       },
       { touch: false, reason: `Hero image for ${slug}` },
+    ).then(async (r) => (await this.dropOldCrops(slug), r));
+  }
+
+  /**
+   * Make the main photo a cropped copy of one of the recipe's photos. The photo itself is kept as it is, so the
+   * crop can be changed or undone later. `crop` is in fractions (0–1) of the source; null uses the whole photo.
+   */
+  async cropHero(slug: string, source: string, crop: { x: number; y: number; w: number; h: number } | null): Promise<Recipe> {
+    const recipe = this.requireRecipe(slug);
+    const images = recipe.meta.images;
+    if (HERO_CROP_RE.test(source)) throw new ValidationError("Choose the photo to crop from, not the cropped copy");
+    if (source !== images.hero && source !== images.heroCrop?.source && !images.gallery.some((g) => g.file === source)) throw new ValidationError("That photo isn't one of this recipe's photos");
+    const src = this.imagePath(slug, source);
+    if (!(await exists(src))) throw new NotFoundError("Image");
+    if (!crop) return this.setHero(slug, source);
+    // read the bytes: sharp caches images opened by path, and these files get replaced under the same name
+    const data = await fs.readFile(src);
+    const meta = await sharp(data, { failOn: "none" }).rotate().metadata();
+    // after .rotate() the EXIF orientation is applied, so 5–8 swap width and height
+    const turned = (meta.orientation ?? 1) >= 5;
+    const W = (turned ? meta.height : meta.width) ?? 0;
+    const H = (turned ? meta.width : meta.height) ?? 0;
+    if (!W || !H) throw new ValidationError("Could not read that image");
+    const left = Math.min(W - 1, Math.max(0, Math.round(crop.x * W)));
+    const top = Math.min(H - 1, Math.max(0, Math.round(crop.y * H)));
+    const width = Math.max(1, Math.min(W - left, Math.round(crop.w * W)));
+    const height = Math.max(1, Math.min(H - top, Math.round(crop.h * H)));
+    const out = await sharp(data, { failOn: "none" })
+      .rotate()
+      .extract({ left, top, width, height })
+      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    await fs.mkdir(path.join(this.recipeDir(slug), "images"), { recursive: true });
+    const file = `images/hero-crop-${Date.now().toString(36)}.jpg`;
+    await atomicWrite(this.imagePath(slug, file), out);
+    const result = await this.mutateRecipe(
+      slug,
+      (m) => {
+        m.images.hero = file;
+        m.images.heroCrop = { source, x: left / W, y: top / H, w: width / W, h: height / H };
+        return { meta: m };
+      },
+      { touch: false, reason: `Cropped the main photo of ${slug}` },
     );
+    await this.dropOldCrops(slug);
+    await this.clearThumbs(slug);
+    return result;
+  }
+
+  /** Delete cropped copies that are no longer the main photo. */
+  private async dropOldCrops(slug: string) {
+    const hero = this.getRecipe(slug)?.meta.images.hero;
+    const dir = path.join(this.recipeDir(slug), "images");
+    for (const f of await fs.readdir(dir).catch(() => [] as string[])) {
+      const rel = `images/${f}`;
+      if (HERO_CROP_RE.test(rel) && rel !== hero) await fs.rm(path.join(dir, f), { force: true });
+    }
   }
 
   async removeImage(slug: string, file: string): Promise<Recipe> {
@@ -631,7 +705,9 @@ export class DataStore extends EventEmitter {
       slug,
       (meta) => {
         meta.images.gallery = meta.images.gallery.filter((g) => g.file !== file);
-        if (meta.images.hero === file) meta.images.hero = null;
+        if (meta.images.hero === file) (meta.images.hero = null), (meta.images.heroCrop = null);
+        // the cropped main photo stays, but it can't be re-cropped from a photo that's gone
+        if (meta.images.heroCrop?.source === file) meta.images.heroCrop = null;
         return { meta };
       },
       { touch: false, reason: `Removed image from ${slug}` },
@@ -649,7 +725,7 @@ export class DataStore extends EventEmitter {
     const [s, d] = await Promise.all([fs.stat(src), fs.stat(dest).catch(() => null)]);
     if (d && d.mtimeMs >= s.mtimeMs) return dest;
     await fs.mkdir(path.dirname(dest), { recursive: true });
-    await sharp(src, { failOn: "none" }).rotate().resize({ width: w, withoutEnlargement: true }).jpeg({ quality: 80 }).toFile(dest);
+    await sharp(await fs.readFile(src), { failOn: "none" }).rotate().resize({ width: w, withoutEnlargement: true }).jpeg({ quality: 80 }).toFile(dest);
     return dest;
   }
 

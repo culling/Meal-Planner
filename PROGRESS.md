@@ -14,6 +14,8 @@ Status of the milestones in `recipe-planner-spec.md` §14. All automated tests p
 8. **Nutrition — done**, local model, per-ingredient "?" markers, editable nutrition database. Live run on Chicken Fried Rice: 512 kcal/serving vs the page's 441 (within the 15–25 % the spec warns about), ~75 s.
 9. **Shopping list, copy week, suggest plan — done.**
 
+- **Main photo for recipes from photos — done.** The first page starts as the main photo, including a one-time fill-in for recipes made before this. A crop editor (shape, drag, zoom) saves a cropped copy and keeps the original, so the crop can be redone.
+
 ## Known gaps / ideas
 - HEIC photos aren't readable (see DECISIONS.md). 
 - Only the Windows Edge was used for visual checks (phone-sized and desktop viewports); not tried on a real Pixel yet.

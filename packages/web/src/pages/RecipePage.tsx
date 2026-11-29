@@ -6,7 +6,8 @@ import { api, useRecipe, type RecipeFull, type RecipeSummary } from "../api";
 import { NutritionPanel } from "../components/NutritionPanel";
 import { RecipePicker } from "../components/RecipePicker";
 import { AddToPlanModal, CookedModal, HistoryModal, LeftoversModal, RawModal, RenameModal, Stars } from "../components/RecipeModals";
-import { Calendar, Camera, ChevL, Clock, Copy, Edit, EyeOff, Fridge, Heart, History, Image as ImageIcon, Snow, Trash, Users, Utensils } from "../icons";
+import { HeroCropper } from "../components/HeroCropper";
+import { Calendar, Camera, ChevL, Clock, Copy, Crop, Edit, EyeOff, Fridge, Heart, History, Image as ImageIcon, Snow, Trash, Users, Utensils } from "../icons";
 import { CheckBox, ErrorBox, fmtDate, fmtMinutes, Loading, Menu, SourceBadge, Stepper, errMsg, useConfirm, useToast } from "../ui";
 
 export function RecipePage() {
@@ -19,7 +20,7 @@ export function RecipePage() {
   return <RecipeView key={`${r.slug}:${asked}`} r={r} initialServings={asked >= 1 ? Math.min(60, Math.round(asked)) : undefined} />;
 }
 
-type ModalName = null | "plan" | "cooked" | "raw" | "history" | "rename" | "leftovers";
+type ModalName = null | "plan" | "cooked" | "raw" | "history" | "rename" | "leftovers" | "crop";
 
 function RecipeView({ r, initialServings }: { r: RecipeFull; initialServings?: number }) {
   const nav = useNavigate();
@@ -150,6 +151,11 @@ function RecipeView({ r, initialServings }: { r: RecipeFull; initialServings?: n
           <button className={`round ${m.hidden ? "on" : ""}`} aria-pressed={m.hidden} aria-label={m.hidden ? "Unhide" : "Hide from lists"} title="Hide from lists" onClick={() => run(() => api.post(`/api/recipes/${r.slug}/hide`, {}), m.hidden ? "Visible again" : "Hidden from lists")}>
             <EyeOff />
           </button>
+          {(m.images.hero || m.images.gallery.length > 0) && (
+            <button className="round" aria-label="Crop the main photo" title="Crop the main photo" onClick={() => setModal("crop")}>
+              <Crop />
+            </button>
+          )}
           <ImageUpload slug={r.slug} kind="hero" onDone={apply} label="Change photo">
             <span className="round" style={{ cursor: "pointer" }} title="Change photo">
               <Camera />
@@ -436,6 +442,7 @@ function RecipeView({ r, initialServings }: { r: RecipeFull; initialServings?: n
         Kept for personal use only.
       </p>
 
+      {modal === "crop" && <HeroCropper r={r} onClose={() => setModal(null)} onSaved={apply} />}
       {modal === "plan" && <AddToPlanModal recipe={r} onClose={() => setModal(null)} />}
       {modal === "cooked" && <CookedModal recipe={r} onClose={() => setModal(null)} />}
       {modal === "raw" && <RawModal recipe={r} onClose={() => setModal(null)} />}
