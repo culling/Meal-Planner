@@ -104,6 +104,7 @@ export function FilterPanel({ value, onChange, compact }: { value: RecipeFilters
         <NumField label="Calories from" unit="per serving" value={value.caloriesMin} onChange={(n) => set({ caloriesMin: n ?? undefined })} />
         <NumField label="Calories up to" unit="per serving" value={value.caloriesMax} onChange={(n) => set({ caloriesMax: n ?? undefined })} />
       </div>
+      {!compact && facets && <ChipPicker title="Course" options={facets.courses} value={value.course ?? []} onChange={(v) => set({ course: v })} />}
       <div className="grid2">
         <NumField label="Takes at most" unit="minutes" value={value.maxTotalMinutes} onChange={(n) => set({ maxTotalMinutes: n ?? undefined })} />
         <NumField label="Keeps in the fridge at least" unit="days" value={value.fridgeDaysMin} onChange={(n) => set({ fridgeDaysMin: n ?? undefined })} />
@@ -153,7 +154,6 @@ export function FilterPanel({ value, onChange, compact }: { value: RecipeFilters
             <TagInput value={value.excludeTags ?? []} onChange={(v) => set({ excludeTags: v })} suggestions={facets.tags.map((t) => t.name)} placeholder="e.g. spicy" />
           </div>
           <ChipPicker title="Cuisine" options={facets.cuisines} value={value.cuisine ?? []} onChange={(v) => set({ cuisine: v })} />
-          <ChipPicker title="Course" options={facets.courses} value={value.course ?? []} onChange={(v) => set({ course: v })} />
           <ChipPicker title="Diet" options={facets.diets} value={value.diet ?? []} onChange={(v) => set({ diet: v })} />
         </>
       )}

@@ -211,6 +211,11 @@ describe("suggest plan", () => {
     expect(dinners.length).toBe(7);
     expect(new Set(dinners).size).toBe(7);
   });
+  it("doesn't suggest breakfasts for dinner, unless they're labelled as dinner too", () => {
+    const rs = [recipe("porridge", { course: ["breakfast"] }), recipe("tart", { course: ["brunch"] }), recipe("shakshuka", { course: ["breakfast", "dinner"] }), recipe("curry")];
+    const { plan: out } = suggestPlan(plan("2026-W42", {}), settings, { today: "2026-10-12", candidates: rs, seed: 1 });
+    expect(out.days.map((d) => d.meals.dinner?.recipe).filter(Boolean).sort()).toEqual(["curry", "shakshuka"]);
+  });
   it("leaves existing meals alone and skips past days", () => {
     const rs = ["a", "b", "c"].map((s) => recipe(s));
     const p = plan("2026-W42", { 3: { dinner: meal({ recipe: "x", type: "eat-out" }) } });

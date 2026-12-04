@@ -465,6 +465,11 @@ function mulberry32(a: number) {
   };
 }
 
+/** Breakfasts are mains too, but shouldn't be suggested for dinner unless they're also labelled as one. */
+function isBreakfastOnly(r: Recipe): boolean {
+  return r.meta.course.some((c) => /breakfast|brunch/i.test(c)) && !r.meta.course.some((c) => /main|dinner/i.test(c));
+}
+
 /** Fill empty dinner slots (and the next day's lunch with leftovers when they'd keep). Returns a proposal; nothing is saved. */
 export function suggestPlan(plan: MealPlan, settings: Settings, opts: SuggestOptions): { plan: MealPlan; notes: string[] } {
   const rand = mulberry32(opts.seed ?? Date.now());
@@ -487,8 +492,9 @@ export function suggestPlan(plan: MealPlan, settings: Settings, opts: SuggestOpt
     if (r.meta.nutrition.perServing.calories == null) s -= 0.2;
     return s;
   };
-  const eligible = opts.candidates.filter((r) => !r.meta.hidden && r.ingredients.length > 0 && r.meta.role.includes("main"));
-  const pool = eligible.length ? eligible : opts.candidates.filter((r) => !r.meta.hidden);
+  const candidates = opts.candidates.filter((r) => !r.meta.hidden && !isBreakfastOnly(r));
+  const eligible = candidates.filter((r) => r.ingredients.length > 0 && r.meta.role.includes("main"));
+  const pool = eligible.length ? eligible : candidates;
 
   for (let i = 0; i < next.days.length; i++) {
     const day = next.days[i];

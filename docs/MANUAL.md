@@ -127,12 +127,13 @@ Phone photos in HEIC format aren't supported. Pixel phones save JPEG by default,
 ![Filters](screenshots/desktop-recipes-filters.png)
 
 - calories per serving (from/up to)
+- course (breakfast, main, dessert…)
 - total time
 - how many days it keeps in the fridge
 - whether it freezes well
 - rating
 - *not cooked in the last N days*
-- tags (include or leave out), cuisine, course, diet
+- tags (include or leave out), cuisine, diet
 - where the nutrition numbers came from
 
 If a calorie filter leaves recipes out because they have no calorie data, the app tells you how many.
@@ -250,7 +251,7 @@ Each day's header shows calories **per person**. If you set a daily target in Se
 
 - In a cook meal's dialog, **Cooked** adds it to the recipe's cook log.
 - **Copy the 7 days before** copies the previous 7 days onto the days shown. Dates move, and the cooked ticks reset.
-- **Suggest meals** fills empty dinners. It prefers favourites, high ratings and recipes you haven't cooked lately, and it cooks double when tomorrow's lunch is free. You see a preview first, and nothing is saved until you accept it.
+- **Suggest meals** fills empty dinners. It prefers favourites, high ratings and recipes you haven't cooked lately, and it cooks double when tomorrow's lunch is free. Breakfast recipes are left out. You see a preview first, and nothing is saved until you accept it.
 
 ### Removing a meal
 
